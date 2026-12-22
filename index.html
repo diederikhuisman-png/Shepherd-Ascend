@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" media="print" onload="this.media='all'">
+<script>
+window.addEventListener('error',function(e){
+  var d=document.createElement('pre');
+  d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;margin:0;padding:12px;background:#300;color:#fff;font:12px monospace;white-space:pre-wrap';
+  d.textContent='Game error: '+(e.message||'unknown')+(e.lineno?' (line '+e.lineno+')':'');
+  (document.body||document.documentElement).appendChild(d);
+});
+</script>
+<title>Shepherd of the Silent Stars: Ascent</title>
+<style>
+:root {
+  --bg: #050311;
+  --ink: #140c2b;
+  --cream: #f4f1de;
+  --gold: #ffd23f;
+  --mint: #3ee6c4;
+  --pink: #ff5d8f;
+  --violet: #7650b5;
+}
+* { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+html, body {
+  margin: 0; width: 100%; height: 100%;
+  background: var(--bg); color: var(--cream);
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+  overflow: hidden;
+  display: grid; place-items: center;
+}
+#wrap {
+  position: relative;
+  width: min(100vw, 540px);
+  height: 100vh;
+  max-height: 920px;
+  background: #0b0720;
+  box-shadow: 0 0 48px rgba(118, 80, 181, 0.35);
+  overflow: hidden;
+}
+canvas {
+  width: 100%; height: 100%;
+  display: block; image-rendering: pixelated;
+  touch-action: none;
+}
+
+/* HUD */
+#hud {
+  position: absolute; inset: 10px 10px auto;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  pointer-events: none; z-index: 6;
+  text-shadow: 2px 2px #000;
+  font-size: clamp(7px, 2.2vw, 10px); line-height: 1.6;
+}
+.hud-col { display: flex; flex-direction: column; gap: 4px; }
+.hud-right { align-items: flex-end; text-align: right; }
+.hud-actions { display: flex; gap: 5px; pointer-events: auto; }
+.hbtn {
+  font-family: inherit; font-size: 9px;
+  background: rgba(20,12,43,0.85); color: var(--cream);
+  border: 2px solid var(--cream); padding: 5px 7px;
+  cursor: pointer; box-shadow: 2px 2px #000;
+}
+.hbtn:hover { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+.pill {
+  display: inline-block; padding: 2px 5px; font-size: 7px;
+  border: 1px solid var(--mint); color: var(--mint); background: rgba(11,7,32,0.7);
+}
+.pill.cd { border-color: #6b56a8; color: #9c8ec4; }
+.pill.shield { border-color: #00f5d4; color: #00f5d4; }
+.pill.wing { border-color: var(--gold); color: var(--gold); }
+
+/* Tilt status hint */
+#tilt-bar {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  font-size: 6.5px; color: #c7c0e8; text-shadow: 2px 2px #000;
+  pointer-events: none; z-index: 6; white-space: nowrap;
+}
+
+/* Toast Notification */
+#toast {
+  position: absolute; top: 58px; right: -420px;
+  background: var(--ink); border: 3px solid var(--gold);
+  padding: 9px 12px; box-shadow: 6px 6px #000;
+  z-index: 35; transition: right 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  max-width: 88%; pointer-events: none;
+}
+#toast.show { right: 10px; }
+#toast .th { color: var(--gold); font-size: 8px; margin-bottom: 4px; }
+#toast .tb { color: var(--cream); font-size: 7px; line-height: 1.5; }
+
+/* Overlay / Menus */
+#overlay {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  background: rgba(9, 5, 29, 0.72);
+  padding: 12px; z-index: 20; text-align: center;
+}
+.panel {
+  width: 100%; max-width: 480px; max-height: 92%;
+  overflow-y: auto;
+  background: rgba(20, 12, 43, 0.95);
+  border: 3px solid var(--cream);
+  padding: 18px 14px;
+  box-shadow: 8px 8px #000;
+}
+.panel::-webkit-scrollbar { width: 6px; }
+.panel::-webkit-scrollbar-thumb { background: var(--violet); }
+h1 {
+  color: var(--gold); font-size: clamp(13px, 4vw, 19px);
+  line-height: 1.5; margin: 0 0 8px; text-shadow: 3px 3px #000;
+}
+h2 { color: var(--mint); font-size: 13px; margin: 0 0 12px; }
+p { font-size: 8px; line-height: 1.75; margin: 6px 0 10px; color: #dcd8f0; }
+.diag {
+  font-size: 6.5px; line-height: 1.6;
+  background: #0d0824; border: 2px solid #594494;
+  padding: 8px; margin: 8px 0; color: var(--gold); text-align: left;
+}
+.stats {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  font-size: 7px; color: var(--mint);
+  background: #0d0824; border: 2px solid #3c2a75; padding: 7px; margin: 8px 0 12px;
+}
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+button.btn {
+  font-family: inherit; font-size: 8.5px; line-height: 1.4;
+  padding: 11px 8px; border: 2px solid var(--gold);
+  background: var(--gold); color: var(--ink);
+  cursor: pointer; box-shadow: 3px 3px #000;
+}
+button.btn:hover:not(:disabled) { background: #fff; border-color: #fff; }
+button.btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px #000; }
+button.btn:disabled { background: #2c2447; color: #7e769c; border-color: #4f4478; cursor: not-allowed; }
+.btn-full { grid-column: 1 / -1; }
+.btn-mint { background: var(--mint) !important; border-color: var(--mint) !important; color: var(--ink) !important; }
+.btn-pink { background: var(--pink) !important; border-color: var(--pink) !important; color: #fff !important; }
+.btn-dark { background: #23184a !important; border-color: var(--cream) !important; color: var(--cream) !important; }
+
+.cards { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 10px 0; text-align: left; }
+.card {
+  background: #1b113b; border: 2px solid #594494; padding: 9px;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.card.unlocked { border-color: var(--mint); }
+.card.equipped { border-color: var(--gold); box-shadow: 0 0 10px rgba(255,210,63,0.35); }
+.ct { color: var(--gold); font-size: 8.5px; margin-bottom: 4px; }
+.cd { color: #d6d2ec; font-size: 6.5px; line-height: 1.5; }
+.sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #fff; margin-right: 3px; }
+
+input[type=range] { width: 100%; accent-color: var(--mint); margin: 8px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+
+/* Editor Toolbar */
+#ed-bar {
+  position: absolute; top: 0; left: 0; right: 0;
+  background: rgba(20,12,43,0.96); border-bottom: 2px solid var(--cream);
+  padding: 5px; display: none; flex-wrap: wrap; gap: 3px;
+  justify-content: center; z-index: 15;
+}
+.ebtn {
+  font-family: inherit; font-size: 6.5px; padding: 5px 6px;
+  background: #23184a; color: var(--cream); border: 2px solid #6b56a8; cursor: pointer;
+}
+.ebtn.active { background: var(--gold); color: var(--ink); border-color: #fff; }
+.ebtn.play { background: var(--mint); color: var(--ink); border-color: var(--mint); }
+.ebtn.save { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+.ebtn.del { background: var(--pink); color: #fff; border-color: var(--pink); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="450" height="800"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-col">
+      <span id="h-alt">0m</span>
+      <span id="h-star" style="color:var(--gold)">★ 0</span>
+      <div style="display:flex;gap:4px;">
+        <span id="h-dash" class="pill">DASH</span>
+        <span id="h-shield" class="pill shield" style="display:none">SHIELD</span>
+        <span id="h-wing" class="pill wing" style="display:none">WINGS</span>
+      </div>
+    </div>
+    <div class="hud-col hud-right">
+      <div class="hud-actions">
+        <button id="btn-mute" class="hbtn">♪</button>
+        <button id="btn-pause" class="hbtn">II</button>
+      </div>
+      <span id="h-stage" style="color:var(--mint)">STAGE 1</span>
+      <span id="h-best" style="color:#b8afd9">BEST 0m</span>
+    </div>
+  </div>
+
+  <!-- Editor Toolbar -->
+  <div id="ed-bar">
+    <button class="ebtn active" data-t="solid">SOLID</button>
+    <button class="ebtn" data-t="move">MOVE</button>
+    <button class="ebtn" data-t="crumble">BREAK</button>
+    <button class="ebtn" data-t="spring">SPRING</button>
+    <button class="ebtn" data-t="spike">SPIKE</button>
+    <button class="ebtn" data-t="star">STAR</button>
+    <button class="ebtn" data-t="wraith">WRAITH</button>
+    <button class="ebtn" data-t="bat">BAT</button>
+    <button class="ebtn" data-t="mine">MINE</button>
+    <button class="ebtn" data-t="turret">EYE</button>
+    <button class="ebtn" data-t="slime">BLOB</button>
+    <button class="ebtn" data-t="goal">GOAL</button>
+    <button class="ebtn" data-t="erase">ERASE</button>
+    <button class="ebtn play" id="ed-play">PLAY</button>
+    <button class="ebtn save" id="ed-save">SAVE</button>
+    <button class="ebtn del" id="ed-clear">CLR</button>
+    <button class="ebtn" id="ed-exit">MENU</button>
+  </div>
+
+  <div id="tilt-bar">TILT OR ←/→ / DRAG &nbsp;|&nbsp; TAP/SPACE: STAR-DASH</div>
+
+  <div id="toast">
+    <div class="th">★ ACHIEVEMENT!</div>
+    <div class="tb" id="toast-txt">First Ascent</div>
+  </div>
+
+  <div id="overlay"></div>
+</div>
+
+<script>
+(() => {
+  /* =========================================================
+   * 1. SETUP, CONSTANTS & SAVE SYSTEM
+   * ========================================================= */
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const W = 450, H = 800, GRID = 30;
+  const SAVE_KEY = 'shepherd_ascent_v1';
+
+  const overlay = document.getElementById('overlay');
+  const hud = document.getElementById('hud');
+  const edBar = document.getElementById('ed-bar');
+  const tiltBar = document.getElementById('tilt-bar');
+  const toastEl = document.getElementById('toast');
+  const toastTxt = document.getElementById('toast-txt');
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rect = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  const SKINS = [
+    { id: 'classic', name: 'Classic Lantern', desc: 'Unlocked by default.', cloak: '#8a5a2b', tunic: '#ffb02e', hood: '#f4f1de', boots: '#3ee6c4', glow: '#ffd23f', check: () => true },
+    { id: 'gold', name: 'Astral Gold', desc: 'Reach 500m altitude.', cloak: '#b5651d', tunic: '#ffd23f', hood: '#fff5b8', boots: '#ffd23f', glow: '#ffd23f', check: s => s.bestAlt >= 500 },
+    { id: 'mint', name: 'Mint Wisp', desc: 'Collect 50 total stars.', cloak: '#1a4971', tunic: '#3ee6c4', hood: '#a5fff0', boots: '#e0fbfc', glow: '#3ee6c4', check: s => s.totalStars >= 50 },
+    { id: 'crimson', name: 'Crimson Nova', desc: 'Defeat 1 Boss.', cloak: '#4a0d1c', tunic: '#ff5d8f', hood: '#ffd23f', boots: '#ff5d8f', glow: '#ff5d8f', check: s => s.bosses >= 1 },
+    { id: 'void', name: 'Void Walker', desc: 'Reach 1,500m altitude.', cloak: '#110a24', tunic: '#7650b5', hood: '#c77dff', boots: '#ff5d8f', glow: '#c77dff', check: s => s.bestAlt >= 1500 },
+    { id: 'seraph', name: 'Crowned Seraph', desc: 'Defeat 3 Bosses or 200 stars.', cloak: '#f4f1de', tunic: '#ffd23f', hood: '#ffffff', boots: '#3ee6c4', glow: '#a5fff0', pulse: true, check: s => s.bosses >= 3 || s.totalStars >= 200 }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: 'first_star', name: 'Starlight', desc: 'Collect your first star.' },
+    { id: 'alt_500', name: 'Cloud Piercer', desc: 'Climb to 500m altitude.' },
+    { id: 'alt_1000', name: 'Skyward Bound', desc: 'Reach 1,000m (First Boss!).' },
+    { id: 'boss_1', name: 'Boss Slayer', desc: 'Defeat a Boss Sentinel.' },
+    { id: 'boss_3', name: 'Celestial Bane', desc: 'Defeat 3 Bosses.' },
+    { id: 'spring_10', name: 'Spring Master', desc: 'Hit 10 spring pads.' },
+    { id: 'wraith_5', name: 'Wraith Stomper', desc: 'Stomp 5 patrolling wraiths.' },
+    { id: 'wraith_slayer', name: 'Wraith Slayer', desc: 'Defeat 10 enemies in a single run.' },
+    { id: 'dash_exec', name: 'Dash Executioner', desc: 'Destroy 5 enemies with Star-Dash.' },
+    { id: 'stars_100', name: 'Star Hoarder', desc: 'Collect 100 total stars.' },
+    { id: 'streak_3', name: 'Zero-Fall Streak', desc: 'Reach 300m without taking a hit.' },
+    { id: 'custom_1', name: 'Custom Climber', desc: 'Save a tower in the Level Editor.' }
+  ];
+
+  const defaultSave = () => ({
+    bestAlt: 0,
+    totalStars: 0,
+    totalKills: 0,
+    dashKills: 0,
+    highestStage: 1,
+    checkpointStage: 1,
+    bosses: 0,
+    springs: 0,
+    wraiths: 0,
+    unlockedSkins: ['classic'],
+    equippedSkin: 'classic',
+    achievements: [],
+    customLevels: [],
+    tiltSens: 1.4,
+    tiltNeutral: 0,
+    muted: false
+  });
+
+  function loadSave() {
+    try {
+      const r = localStorage.getItem(SAVE_KEY);
+      return r ? Object.assign(defaultSave(), JSON.parse(r)) : defaultSave();
+    } catch { return defaultSave(); }
+  }
+  let save = loadSave();
+  const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} };
+
+  let toastQ = [], toastT = 0;
+  function showToast(msg) {
+    toastQ.push(msg);
+    if (toastT <= 0) nextToast();
+  }
+  function nextToast() {
+    if (!toastQ.length) { toastEl.classList.remove('show'); return; }
+    toastTxt.textContent = toastQ.shift();
+    toastEl.classList.add('show');
+    toastT = 2.6;
+  }
+  function unlockAch(id) {
+    if (save.achievements.includes(id)) return;
+    const d = ACHIEVEMENTS.find(a => a.id === id);
+    if (!d) return;
+    save.achievements.push(id);
+    audio.ach();
+    showToast(`${d.name}: ${d.desc}`);
+    checkSkins(); persist();
+  }
+  function checkSkins() {
+    let ch = false;
+    SKINS.forEach(sk => {
+      if (!save.unlockedSkins.includes(sk.id) && sk.check(save)) {
+        save.unlockedSkins.push(sk.id); ch = true;
+        showToast(`SKIN: ${sk.name}!`);
+      }
+    });
+    if (ch) persist();
+  }
+
+  /* =========================================================
+   * 2. WEB AUDIO API SOUNDTRACK & SFX
+   * ========================================================= */
+  const audio = (() => {
+    let ac = null, tmr = null, step = 0, mood = 'up';
+    const N = { A2:110,C3:130.8,D3:146.8,E3:164.8,F3:174.6,G3:196,A3:220,B3:246.9,C4:261.6,D4:293.7,E4:329.6,F4:349.2,G4:392,A4:440,C5:523.3,E5:659.3 };
+    const lead = [N.A3,N.C4,N.E4,N.G4,N.A4,N.G4,N.E4,N.C4,N.F3,N.A3,N.C4,N.E4,N.D4,N.C4,N.B3,N.E4];
+    const bass = [N.A2,0,N.A2,0,N.F3,0,N.F3,0,N.C3,0,N.G3,0,N.D3,0,N.E3,0];
+    const bLead = [N.A3,N.A3,N.C4,N.E4,N.F4,N.E4,N.C4,N.B3,N.A3,N.E4,N.D4,N.C4,N.B3,N.A3,N.G3,N.E4];
+    function ensure() {
+      if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); }
+      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      return ac;
+    }
+    function tone(f, d, type='square', vol=0.05, slide=null) {
+      if (save.muted || !f) return;
+      const a = ensure(); if (!a) return;
+      const now = a.currentTime, o = a.createOscillator(), g = a.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, now);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, now + d);
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + d);
+      o.connect(g); g.connect(a.destination); o.start(now); o.stop(now + d);
+    }
+    function music(m='up') {
+      mood = m; if (tmr) { clearInterval(tmr); tmr = null; }
+      if (save.muted) return;
+      tmr = setInterval(() => {
+        if (save.muted || !ac || ac.state !== 'running') return;
+        const i = step % 16;
+        if (mood === 'boss') {
+          tone(bLead[i], 0.1, 'sawtooth', 0.028);
+          if (i % 2 === 0) tone(bass[i] || N.A2, 0.12, 'square', 0.032);
+        } else {
+          tone(lead[i], 0.15, 'triangle', 0.026);
+          if (bass[i]) tone(bass[i], 0.2, 'sine', 0.035);
+        }
+        step++;
+      }, mood === 'boss' ? 120 : 185);
+    }
+    return {
+      unlock() { ensure(); if (!save.muted && !tmr) music(mood); },
+      setMood(m) { if (mood !== m) music(m); },
+      toggle() {
+        save.muted = !save.muted; persist();
+        if (save.muted && tmr) { clearInterval(tmr); tmr = null; }
+        else { ensure(); music(mood); }
+        document.getElementById('btn-mute').textContent = save.muted ? '♪X' : '♪';
+      },
+      click: () => tone(520, 0.05, 'square', 0.04, 780),
+      bounce: () => tone(240, 0.09, 'triangle', 0.045, 520),
+      spring: () => { tone(320, 0.16, 'square', 0.05, 880); setTimeout(() => tone(660, 0.12, 'triangle', 0.04, 1100), 60); },
+      dash: () => tone(700, 0.12, 'sawtooth', 0.045, 220),
+      star: () => { tone(659, 0.06, 'triangle', 0.05); setTimeout(() => tone(988, 0.12, 'triangle', 0.05), 50); },
+      shatter: () => tone(160, 0.09, 'sawtooth', 0.04, 70),
+      stomp: () => { tone(200, 0.08, 'square', 0.055, 520); },
+      bossHit: () => { tone(180, 0.14, 'sawtooth', 0.075, 420); setTimeout(() => tone(640, 0.1, 'square', 0.04, 210), 50); },
+      bossDie: () => [200,150,260,390,520,780].forEach((f,i)=>setTimeout(()=>tone(f,0.16,'triangle',0.06),i*80)),
+      fall: () => tone(260, 0.35, 'sawtooth', 0.065, 55),
+      ach: () => [587,740,880,1175].forEach((f,i)=>setTimeout(()=>tone(f,0.14,'square',0.04),i*65))
+    };
+  })();
+
+  /* =========================================================
+   * 3. TILT CONTROLS (DeviceOrientation + iOS 13+) & DIAGNOSTICS
+   * ========================================================= */
+  let tiltActive = false, tiltListening = false, tiltGotData = false, gotOrient = false, rawTilt = 0, keys = {}, dragX = null;
+  let tiltStatus = 'Waiting for tilt sensor...';
+
+  function getDiagText() {
+    const secure = window.isSecureContext ? 'YES' : 'NO (needs HTTPS!)';
+    const inIframe = (window.self !== window.top) ? 'YES (may block gyro!)' : 'NO';
+    const hasDO = ('DeviceOrientationEvent' in window) ? 'YES' : 'NO';
+    const hasDM = ('DeviceMotionEvent' in window) ? 'YES' : 'NO';
+    return `HTTPS/Secure: ${secure}<br>In Preview Frame: ${inIframe}<br>Gyro API: ${hasDO} | Motion API: ${hasDM}<br>Live Data: ${tiltGotData ? rawTilt.toFixed(1) + '°' : 'NONE YET'}<br>Status: ${tiltStatus}`;
+  }
+
+  function updateTiltBar() {
+    if (!tiltBar) return;
+    if (tiltGotData) {
+      tiltBar.textContent = `TILT: ${(rawTilt - save.tiltNeutral).toFixed(1)}° | TAP: DASH`;
+    } else if (!window.isSecureContext) {
+      tiltBar.textContent = 'GYRO BLOCKED (NEEDS HTTPS) | TAP: DASH';
+    } else if (tiltActive) {
+      tiltBar.textContent = 'TILT ON (NO DATA) | TAP: DASH';
+    } else {
+      tiltBar.textContent = 'TILT OR ←/→ / DRAG | TAP: DASH';
+    }
+  }
+
+  function screenAngle() {
+    const a = (screen.orientation && typeof screen.orientation.angle === 'number')
+      ? screen.orientation.angle
+      : (window.orientation || 0);
+    return ((a % 360) + 360) % 360;
+  }
+  function setTilt(v, src) {
+    rawTilt = tiltGotData ? rawTilt + (v - rawTilt) * 0.4 : v;
+    tiltActive = true;
+    tiltGotData = true;
+    tiltStatus = 'Receiving ' + src;
+    updateTiltBar();
+  }
+  function onOrient(e) {
+    const angle = screenAngle();
+    const landscape = angle === 90 || angle === 270;
+    let val = landscape ? e.beta : e.gamma;
+    if (typeof val !== 'number' || Number.isNaN(val)) return;
+    if (angle === 270) val = -val;
+    else if (angle === 180) val = -val;
+    gotOrient = true;
+    setTilt(val, 'DeviceOrientation');
+  }
+
+  function onMotion(e) {
+    if (gotOrient) return; // DeviceOrientation is better; don't let the two fight
+    const ag = e.accelerationIncludingGravity;
+    if (!ag || typeof ag.x !== 'number' || typeof ag.y !== 'number') return;
+    const angle = screenAngle();
+    let gx;
+    if (angle === 90) gx = ag.y;
+    else if (angle === 270) gx = -ag.y;
+    else if (angle === 180) gx = ag.x;
+    else gx = -ag.x;
+    if (typeof gx === 'number' && !Number.isNaN(gx)) setTilt(clamp(gx * 6, -45, 45), 'DeviceMotion');
+  }
+
+  function attachTiltListeners() {
+    if (tiltListening) return;
+    tiltListening = true;
+    window.addEventListener('deviceorientation', onOrient, true);
+    window.addEventListener('devicemotion', onMotion, true);
+  }
+
+  async function requestTilt() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res === 'granted') {
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            try { await DeviceMotionEvent.requestPermission(); } catch {}
+          }
+          attachTiltListeners();
+          tiltActive = true;
+          tiltStatus = 'Permission granted';
+          updateTiltBar();
+          showToast('Tilt Controls Enabled!');
+          watchForTiltData();
+        } else {
+          tiltStatus = 'Permission denied by user';
+          updateTiltBar();
+          showToast('Tilt denied. Use Drag / Arrows.');
+        }
+      } else if ('DeviceOrientationEvent' in window || 'DeviceMotionEvent' in window) {
+        attachTiltListeners();
+        tiltActive = true;
+        tiltStatus = 'Listening (no prompt needed)';
+        updateTiltBar();
+        showToast('Tilt Enabled! Tilt phone left/right.');
+        watchForTiltData();
+      } else {
+        tiltStatus = 'No sensor API in browser';
+        updateTiltBar();
+        showToast('No gyro sensor. Use Drag / Arrows.');
+      }
+    } catch (err) {
+      tiltStatus = 'Error: ' + (err && err.message ? err.message : 'blocked');
+      attachTiltListeners();
+      updateTiltBar();
+      showToast('Tilt blocked. Use Drag / Arrows.');
+    }
+  }
+
+  function watchForTiltData() {
+    setTimeout(() => {
+      if (tiltGotData) return;
+      tiltStatus = window.isSecureContext
+        ? 'No sensor data (open the page directly, not in a preview frame)'
+        : 'No sensor data (phones only allow tilt on HTTPS pages, not a local file)';
+      updateTiltBar();
+      showToast('No tilt data. Host the file on HTTPS (itch.io, Netlify, GitHub Pages).');
+    }, 2000);
+  }
+
+  function calibrateTilt() {
+    save.tiltNeutral = rawTilt; persist();
+    updateTiltBar();
+    showToast(`Neutral set to ${rawTilt.toFixed(1)}°`);
+  }
+
+  // Always listen: harmless where permission is still needed (no events fire until granted), and
+  // newer Android browsers also expose requestPermission, so don't wait for the button there.
+  attachTiltListeners();
+
+  canvas.addEventListener('pointerdown', e => {
+    if (state === 'editor') { edDown = true; edPlace(e); return; }
+    if (state !== 'play') return;
+    audio.unlock();
+    dragX = e.clientX;
+    starDash();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (state === 'editor' && edDown) { edPlace(e); return; }
+    if (state !== 'play' || dragX === null) return;
+    const dx = e.clientX - dragX;
+    dragX = e.clientX;
+    player.x += dx * (W / canvas.getBoundingClientRect().width) * 1.15;
+  });
+  window.addEventListener('pointerup', () => { dragX = null; edDown = false; });
+  addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+    if (e.code === 'Space' && state === 'play' && !e.repeat) { audio.unlock(); starDash(); }
+    if ((e.code === 'KeyP' || e.code === 'Escape') && state === 'play') openPause();
+    else if ((e.code === 'KeyP' || e.code === 'Escape') && state === 'pause') setState('play');
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+
+  /* =========================================================
+   * 4. GAME STATE & GENERATORS
+   * ========================================================= */
+  let state = 'menu', isCustom = false, fromEditor = false;
+  let camY = 0, alt = 0, maxAlt = 0, runStars = 0, runKills = 0, combo = 0, stage = 1, nextBossAlt = 1000;
+  let hitstop = 0, shake = 0, frame = 0, last = 0, streakClean = true;
+  let player = null, boss = null, goal = null;
+  let plats = [], stars = [], wraiths = [], enemies = [], meteors = [], projs = [], parts = [], trails = [], popups = [];
+  let genY = 0, msg = '', msgT = 0;
+
+  function addPopup(x, y, text, color = '#ffd23f') {
+    popups.push({ x, y, text, color, life: 0.9 });
+  }
+
+  function burst(x, y, c = '#ffd23f', n = 10) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 50 + Math.random() * 170;
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35 + Math.random() * 0.25, c });
+    }
+  }
+
+  function resetPlayer(startX = W / 2 - 14, startY = 660) {
+    player = {
+      x: startX, y: startY, w: 28, h: 36,
+      vx: 0, vy: -760,
+      dashT: 0, dashCd: 0, wingT: 0, shield: false, inv: 0.6
+    };
+  }
+
+  function spawnRow(y) {
+    const diff = clamp(Math.floor(maxAlt / 200) + 1, 1, 15);
+    const w = Math.max(58, 92 - diff * 1.8);
+    const x = Math.random() * (W - w);
+    const r = Math.random();
+    let type = 'solid';
+    if (r < 0.16 + diff * 0.01) type = 'crumble';
+    else if (r < 0.36 + diff * 0.015) type = 'move';
+    else if (r < 0.44) type = 'spring';
+
+    const p = {
+      x, y, w, h: 16, type, broken: false,
+      vx: type === 'move' ? (Math.random() < 0.5 ? 1 : -1) * (55 + diff * 8) : 0,
+      hasSpike: type === 'solid' && diff >= 2 && Math.random() < 0.14
+    };
+    plats.push(p);
+
+    const cr = Math.random();
+    if (cr < 0.38) stars.push({ x: x + w / 2, y: y - 28, got: false, kind: 'star' });
+    else if (cr < 0.41 && maxAlt > 80) stars.push({ x: x + w / 2, y: y - 30, got: false, kind: 'wing' });
+    else if (cr < 0.44 && maxAlt > 120) stars.push({ x: x + w / 2, y: y - 30, got: false, kind: 'shield' });
+
+    const estAlt = Math.max(0, Math.floor((680 - y) / 6));
+    if (estAlt >= 40) {
+      const er = Math.random();
+      const chance = Math.min(0.32, 0.1 + diff * 0.015);
+      if (er < chance) {
+        const pick = Math.random();
+        if (pick < 0.25) {
+          wraiths.push({ x: Math.random() * (W - 30), y: y - 48, w: 26, h: 26, vx: (Math.random() < 0.5 ? 1 : -1) * (65 + diff * 5), alive: true });
+        } else if (pick < 0.45 && estAlt >= 100) {
+          const side = Math.random() < 0.5 ? 16 : W - 44;
+          enemies.push({ type: 'bat', x: side, y: y - 50, w: 28, h: 20, vx: 0, vy: 0, state: 'hover', timer: 1.0 + Math.random() * 0.8, alive: true });
+        } else if (pick < 0.65 && estAlt >= 120) {
+          enemies.push({ type: 'mine', x: 36 + Math.random() * (W - 72), y: y - 54, w: 26, h: 26, r: 13, alive: true });
+        } else if (pick < 0.82 && estAlt >= 150) {
+          const side = Math.random() < 0.5 ? 0 : W - 26;
+          enemies.push({ type: 'turret', x: side, y: y - 40, w: 26, h: 26, dir: side === 0 ? 1 : -1, timer: 1.4 + Math.random(), alive: true });
+        } else if (type === 'solid' && w >= 66) {
+          enemies.push({ type: 'slime', x: x + w / 2 - 12, y: y - 22, baseY: y - 22, w: 24, h: 22, vy: -180, alive: true });
+        }
+      }
+    }
+  }
+
+  function startGame(startStage = 1, bossNow = false) {
+    isCustom = false; fromEditor = false; goal = null; boss = null;
+    stage = startStage;
+    const baseAlt = (startStage - 1) * 100;
+    alt = baseAlt; maxAlt = baseAlt; runStars = 0; runKills = 0; combo = 0; streakClean = true;
+    nextBossAlt = Math.ceil((baseAlt + 1) / 1000) * 1000;
+    if (bossNow) { nextBossAlt = baseAlt + 1000; }
+
+    plats = []; stars = []; wraiths = []; enemies = []; meteors = []; projs = []; parts = []; trails = []; popups = [];
+    camY = 0;
+    plats.push({ x: 0, y: 740, w: W, h: 26, type: 'solid', broken: false, vx: 0, hasSpike: false });
+    genY = 660;
+    while (genY > -200) { spawnRow(genY); genY -= 72 + Math.random() * 28; }
+    resetPlayer(W / 2 - 14, 680);
+    audio.setMood('up');
+    if (bossNow) spawnBoss();
+    setState('play');
+  }
+
+  function startCustom(data, retEd = false) {
+    isCustom = true; fromEditor = retEd; boss = null;
+    plats = data.plats.map(p => ({ ...p, broken: false }));
+    stars = data.stars.map(s => ({ ...s, got: false }));
+    wraiths = (data.wraiths || []).map(w => ({ ...w, alive: true }));
+    enemies = (data.enemies || []).map(e => ({ ...e, alive: true }));
+    goal = data.goal ? { ...data.goal } : null;
+    meteors = []; projs = []; parts = []; trails = []; popups = [];
+    alt = 0; maxAlt = 0; runStars = 0; runKills = 0; combo = 0; camY = 0;
+    resetPlayer(W / 2 - 14, 680);
+    audio.setMood('up');
+    setState('play');
+  }
+
+  function spawnBoss() {
+    const tier = Math.max(1, Math.floor(maxAlt / 1000) || 1);
+    boss = {
+      name: tier % 2 === 0 ? 'ASTRAL SERAPH' : 'VOID SENTINEL',
+      x: W / 2, y: camY + 125, r: 38,
+      hp: 4 + tier, maxHp: 4 + tier, t: 0, atk: 1.2, hurt: 0, orbT: 2.5
+    };
+    audio.setMood('boss');
+    msg = `${boss.name} APPEARS!`; msgT = 2.2;
+    plats.push({ x: 20, y: camY + H - 70, w: W - 40, h: 18, type: 'solid', broken: false, vx: 0, hasSpike: false });
+    plats.push({ x: 40, y: camY + H - 220, w: 120, h: 16, type: 'move', broken: false, vx: 80, hasSpike: false });
+    plats.push({ x: W - 160, y: camY + H - 360, w: 120, h: 16, type: 'move', broken: false, vx: -80, hasSpike: false });
+  }
+
+  function starDash() {
+    if (!player || player.dashCd > 0) return;
+    player.vy = -860;
+    player.dashT = 0.28;
+    player.dashCd = 2.0;
+    shake = 4;
+    audio.dash();
+    burst(player.x + player.w / 2, player.y + player.h, '#3ee6c4', 12);
+  }
+
+  function setState(s) {
+    state = s;
+    overlay.style.display = (s === 'play' || s === 'editor') ? 'none' : 'grid';
+    hud.style.display = s === 'editor' ? 'none' : 'flex';
+    edBar.style.display = s === 'editor' ? 'flex' : 'none';
+    tiltBar.style.display = s === 'play' ? 'block' : 'none';
+    if (s === 'play') last = performance.now();
+    if (s === 'menu') { audio.setMood('up'); renderMenu(); }
+  }
+
+  /* =========================================================
+   * 5. MENUS
+   * ========================================================= */
+  function renderMenu() {
+    overlay.innerHTML = `
+      <div class="panel">
+        <h1>SHEPHERD OF THE<br>SILENT STARS</h1>
+        <p style="color:var(--mint);margin:0;">— ASCENT —</p>
+        <div class="stats">
+          <span>BEST ${save.bestAlt}m</span>
+          <span>★ ${save.totalStars}</span>
+          <span>BOSSES ${save.bosses}</span>
+          <span>ACH ${save.achievements.length}/${ACHIEVEMENTS.length}</span>
+        </div>
+        <div class="mgrid">
+          <button class="btn btn-mint btn-full" id="m-play">PLAY ASCENT</button>
+          <button class="btn" id="m-cont">CONTINUE (S${save.checkpointStage})</button>
+          <button class="btn btn-dark" id="m-lvl">STAGES & BOSS</button>
+          <button class="btn btn-dark" id="m-skin">SKINS (${save.unlockedSkins.length}/${SKINS.length})</button>
+          <button class="btn btn-dark" id="m-ach">ACHIEVEMENTS</button>
+          <button class="btn btn-dark" id="m-ed">LEVEL EDITOR</button>
+          <button class="btn btn-dark" id="m-ctrl">TILT / CTRL</button>
+          <button class="btn btn-pink btn-full" id="m-tilt">ENABLE TILT (iOS/MOBILE)</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('m-play').onclick = () => { audio.unlock(); audio.click(); startGame(1); };
+    document.getElementById('m-cont').onclick = () => { audio.unlock(); audio.click(); startGame(save.checkpointStage); };
+    document.getElementById('m-lvl').onclick = () => { audio.click(); renderLevels(); };
+    document.getElementById('m-skin').onclick = () => { audio.click(); renderSkins(); };
+    document.getElementById('m-ach').onclick = () => { audio.click(); renderAchs(); };
+    document.getElementById('m-ed').onclick = () => { audio.click(); setState('editor'); };
+    document.getElementById('m-ctrl').onclick = () => { audio.click(); renderControls('menu'); };
+    document.getElementById('m-tilt').onclick = () => { audio.unlock(); requestTilt(); };
+  }
+
+  function renderLevels() {
+    const ch = save.customLevels.length
+      ? save.customLevels.map((c, i) => `<button class="btn btn-mint" data-cp="${i}">${c.name}</button><button class="btn btn-pink" data-cd="${i}">X</button>`).join('')
+      : '<p>No custom towers yet.</p>';
+    overlay.innerHTML = `
+      <div class="panel">
+        <h2>STAGES & BOSSES</h2>
+        <div class="row">
+          <button class="btn" data-st="1">STAGE 1 (0m)</button>
+          <button class="btn" data-st="5">STAGE 5 (400m)</button>
+          <button class="btn btn-pink" data-bs="1">BOSS: SENTINEL</button>
+          <button class="btn btn-pink" data-bs="2">BOSS: SERAPH</button>
+        </div>
+        <p style="color:var(--mint);margin-top:12px;">CUSTOM TOWERS</p>
+        <div class="row">${ch}</div>
+        <div style="margin-top:12px;"><button class="btn btn-dark" id="l-back">BACK</button></div>
+      </div>
+    `;
+    overlay.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { audio.click(); startGame(+b.dataset.st, false); });
+    overlay.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => { audio.click(); startGame(+b.dataset.bs * 10, true); });
+    overlay.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => { audio.click(); startCustom(save.customLevels[+b.dataset.cp], false); });
+    overlay.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { save.customLevels.splice(+b.dataset.cd, 1); persist(); renderLevels(); });
+    document.getElementById('l-back').onclick = () => { audio.click(); renderMenu(); };
+  }
+
+  function renderSkins() {
+    overlay.innerHTML = `
+      <div class="panel">
+        <h2>SKINS (${save.unlockedSkins.length}/${SKINS.length})</h2>
+        <div class="cards">
+          ${SKINS.map(s => {
+            const un = save.unlockedSkins.includes(s.id), eq = save.equippedSkin === s.id;
+            return `<div class="card ${un?'unlocked':''} ${eq?'equipped':''}">
+              <div><div class="ct">${s.name}</div>
+              <div><span class="sw" style="background:${s.cloak}"></span><span class="sw" style="background:${s.tunic}"></span><span class="sw" style="background:${s.glow}"></span></div>
+              <div class="cd">${s.desc}</div></div>
+              <button class="btn ${eq?'btn-mint':(un?'':'btn-dark')}" data-sk="${s.id}" ${un?'':'disabled'}>${eq?'ON':(un?'EQUIP':'LOCK')}</button>
+            </div>`;
+          }).join('')}
+        </div>
+        <button class="btn btn-dark" id="s-back">BACK</button>
+      </div>
+    `;
+    overlay.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { save.equippedSkin = b.dataset.sk; audio.star(); persist(); renderSkins(); });
+    document.getElementById('s-back').onclick = () => { audio.click(); renderMenu(); };
+  }
+
+  function renderAchs() {
+    overlay.innerHTML = `
+      <div class="panel">
+        <h2>ACHIEVEMENTS (${save.achievements.length}/${ACHIEVEMENTS.length})</h2>
+        <div class="cards">
+          ${ACHIEVEMENTS.map(a => {
+            const g = save.achievements.includes(a.id);
+            return `<div class="card ${g?'unlocked':''}"><div><div class="ct">${g?'★ ':'☆ '}${a.name}</div><div class="cd">${a.desc}</div></div><span style="font-size:7px;color:${g?'var(--mint)':'#888'}">${g?'DONE':'LOCK'}</span></div>`;
+          }).join('')}
+        </div>
+        <button class="btn btn-dark" id="a-back">BACK</button>
+      </div>
+    `;
+    document.getElementById('a-back').onclick = () => { audio.click(); renderMenu(); };
+  }
+
+  function renderControls(backTo = 'menu') {
+    overlay.innerHTML = `
+      <div class="panel">
+        <h2>TILT & CONTROLS</h2>
+        <div class="diag">${getDiagText()}</div>
+        <p style="color:var(--mint)">TILT SENSITIVITY: ${save.tiltSens.toFixed(1)}x</p>
+        <input type="range" id="c-sens" min="0.5" max="3.0" step="0.1" value="${save.tiltSens}">
+        <div class="mgrid">
+          <button class="btn btn-mint" id="c-en">ENABLE TILT</button>
+          <button class="btn" id="c-cal">RECALIBRATE</button>
+          <button class="btn btn-dark btn-full" id="c-ref">REFRESH DIAGNOSTICS</button>
+          <button class="btn btn-dark btn-full" id="c-back">BACK</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('c-sens').oninput = e => { save.tiltSens = parseFloat(e.target.value); persist(); };
+    document.getElementById('c-en').onclick = async () => { await requestTilt(); renderControls(backTo); };
+    document.getElementById('c-cal').onclick = () => { calibrateTilt(); renderControls(backTo); };
+    document.getElementById('c-ref').onclick = () => renderControls(backTo);
+    document.getElementById('c-back').onclick = () => { audio.click(); backTo === 'pause' ? openPause() : renderMenu(); };
+  }
+
+  function openPause() {
+    state = 'pause'; overlay.style.display = 'grid';
+    overlay.innerHTML = `
+      <div class="panel">
+        <h1>PAUSED</h1>
+        <p style="color:var(--mint)">Run Kills: ${runKills} &nbsp;|&nbsp; Total Kills: ${save.totalKills}</p>
+        <div class="mgrid">
+          <button class="btn btn-mint" id="p-res">RESUME</button>
+          <button class="btn btn-dark" id="p-ctrl">TILT / CTRL</button>
+          <button class="btn" id="p-re">RESTART</button>
+          <button class="btn btn-pink" id="p-menu">MAIN MENU</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('p-res').onclick = () => { audio.click(); setState('play'); };
+    document.getElementById('p-ctrl').onclick = () => { audio.click(); renderControls('pause'); };
+    document.getElementById('p-re').onclick = () => { audio.click(); startGame(1); };
+    document.getElementById('p-menu').onclick = () => { audio.click(); setState('menu'); };
+  }
+
+  function gameOver() {
+    audio.fall();
+    state = 'over'; overlay.style.display = 'grid';
+    overlay.innerHTML = `
+      <div class="panel">
+        <h1 style="color:var(--pink)">FALLEN!</h1>
+        <p>Altitude: ${maxAlt}m &nbsp;|&nbsp; Best: ${save.bestAlt}m<br>Stars: +${runStars} &nbsp;|&nbsp; Kills: ${runKills} (Total: ${save.totalKills})</p>
+        <div class="mgrid">
+          <button class="btn btn-mint" id="g-re">RETRY</button>
+          ${fromEditor ? '<button class="btn" id="g-ed">EDITOR</button>' : ''}
+          <button class="btn btn-dark btn-full" id="g-menu">MAIN MENU</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('g-re').onclick = () => { audio.click(); isCustom ? startCustom(edData, fromEditor) : startGame(1); };
+    if (fromEditor) document.getElementById('g-ed').onclick = () => { audio.click(); setState('editor'); };
+    document.getElementById('g-menu').onclick = () => { audio.click(); setState('menu'); };
+  }
+
+  function killEnemy(x, y, viaDash = false, color = '#c77dff', label = 'STOMP!') {
+    combo++;
+    runKills++;
+    save.totalKills++;
+    const bonus = 100 * combo;
+    save.totalStars += Math.max(1, Math.min(5, combo));
+    if (viaDash) {
+      save.dashKills++;
+      if (save.dashKills >= 5) unlockAch('dash_exec');
+    }
+    if (runKills >= 10) unlockAch('wraith_slayer');
+    hitstop = 0.05;
+    shake = 6;
+    audio.stomp();
+    burst(x, y, color, 14);
+    addPopup(x, y - 10, viaDash ? `DASH KILL! x${combo}` : `${label} +${bonus}`, viaDash ? '#3ee6c4' : '#ffd23f');
+    persist();
+  }
+
+  /* =========================================================
+   * 6. UPDATE LOOP
+   * ========================================================= */
+  function update(dt) {
+    if (hitstop > 0) { hitstop -= dt; return; }
+    frame += dt;
+    shake = Math.max(0, shake - dt * 26);
+    const p = player;
+    p.dashT = Math.max(0, p.dashT - dt);
+    p.dashCd = Math.max(0, p.dashCd - dt);
+    p.inv = Math.max(0, p.inv - dt);
+
+    let move = 0;
+    if (tiltGotData && tiltActive) {
+      let delta = rawTilt - save.tiltNeutral;
+      if (Math.abs(delta) < 2) delta = 0;
+      move += clamp(delta / 24, -1, 1) * save.tiltSens;
+    }
+    if (keys.ArrowLeft || keys.KeyA) move -= 1;
+    if (keys.ArrowRight || keys.KeyD) move += 1;
+    p.vx = clamp(move * 390, -480, 480);
+    p.x += p.vx * dt;
+
+    if (p.x + p.w < 0) p.x = W;
+    else if (p.x > W) p.x = -p.w;
+
+    if (p.wingT > 0) {
+      p.wingT -= dt;
+      p.vy = -680;
+      if (Math.random() < 0.6) parts.push({ x: p.x + 14, y: p.y + 34, vx: (Math.random() - 0.5) * 60, vy: 120, life: 0.25, c: '#ffd23f' });
+    } else {
+      p.vy = Math.min(820, p.vy + 1480 * dt);
+    }
+    const prevY = p.y;
+    p.y += p.vy * dt;
+    trails.push({ x: p.x + p.w / 2, y: p.y + p.h / 2, life: 0.2 });
+
+    if (!boss && p.y < camY + H * 0.42) {
+      camY = p.y - H * 0.42;
+    }
+
+    alt = Math.max(0, Math.floor((680 - p.y) / 6));
+    if (alt > maxAlt) {
+      maxAlt = alt;
+      if (maxAlt > save.bestAlt) save.bestAlt = maxAlt;
+      stage = Math.floor(maxAlt / 100) + 1;
+      if (stage > save.highestStage) {
+        save.highestStage = stage;
+        save.checkpointStage = stage;
+        persist();
+      }
+      if (maxAlt >= 300 && streakClean) unlockAch('streak_3');
+      if (maxAlt >= 500) unlockAch('alt_500');
+      if (maxAlt >= 1000) unlockAch('alt_1000');
+      checkSkins();
+    }
+
+    if (!isCustom && !boss) {
+      while (genY > camY - 220) {
+        spawnRow(genY);
+        genY -= 72 + Math.random() * 28;
+      }
+      if (maxAlt >= nextBossAlt) {
+        nextBossAlt += 1000;
+        spawnBoss();
+      }
+    }
+
+    plats.forEach(pl => {
+      if (pl.vx) {
+        pl.x += pl.vx * dt;
+        if (pl.x <= 0 || pl.x + pl.w >= W) pl.vx *= -1;
+      }
+      if (pl.broken) return;
+      if (p.vy > 0 && prevY + p.h <= pl.y + 12 && p.y + p.h >= pl.y && p.x + p.w > pl.x && p.x < pl.x + pl.w) {
+        if (pl.hasSpike && !p.inv) {
+          if (p.shield) { p.shield = false; p.inv = 1; streakClean = false; audio.shatter(); p.vy = -740; }
+          else { gameOver(); return; }
+        }
+        p.y = pl.y - p.h;
+        if (pl.type === 'spring') {
+          p.vy = -1080; save.springs++; audio.spring(); shake = 6;
+          burst(pl.x + pl.w / 2, pl.y, '#3ee6c4', 14);
+          if (save.springs >= 10) unlockAch('spring_10');
+        } else {
+          combo = 0;
+          p.vy = -720; audio.bounce();
+          if (pl.type === 'crumble') { pl.broken = true; audio.shatter(); burst(pl.x + pl.w / 2, pl.y, '#ff922b', 10); }
+        }
+      }
+    });
+
+    wraiths.forEach(w => {
+      if (!w.alive) return;
+      w.x += w.vx * dt;
+      if (w.x <= 0 || w.x + w.w >= W) w.vx *= -1;
+      if (rect(p, w)) {
+        if (p.dashT > 0) {
+          w.alive = false; killEnemy(w.x + 13, w.y + 13, true, '#c77dff');
+        } else if (p.vy > 0 && prevY + p.h < w.y + w.h * 0.65) {
+          w.alive = false; p.vy = -820; save.wraiths++;
+          killEnemy(w.x + 13, w.y + 13, false, '#c77dff', 'STOMP!');
+          if (save.wraiths >= 5) unlockAch('wraith_5');
+        } else if (!p.inv) {
+          if (p.shield) { p.shield = false; p.inv = 1.1; streakClean = false; audio.shatter(); }
+          else { gameOver(); return; }
+        }
+      }
+    });
+
+    stars.forEach(s => {
+      if (s.got) return;
+      if (rect(p, { x: s.x - 14, y: s.y - 14, w: 28, h: 28 })) {
+        s.got = true;
+        audio.star();
+        if (s.kind === 'wing') {
+          p.wingT = 2.5;
+          burst(s.x, s.y, '#ff5d8f', 16);
+          addPopup(s.x, s.y - 10, 'WINGS!', '#ff5d8f');
+        } else if (s.kind === 'shield') {
+          p.shield = true;
+          burst(s.x, s.y, '#00f5d4', 16);
+          addPopup(s.x, s.y - 10, 'SHIELD!', '#00f5d4');
+        } else {
+          runStars++;
+          save.totalStars++;
+          burst(s.x, s.y, '#ffd23f', 12);
+          addPopup(s.x, s.y - 10, s.bossOrb ? 'HIT BOSS!' : '+1 ★', '#ffd23f');
+          unlockAch('first_star');
+          if (save.totalStars >= 100) unlockAch('stars_100');
+          checkSkins();
+          persist();
+          if (s.bossOrb && boss) hitBoss();
+        }
+      }
+    });
+
+    if (!isCustom && !boss && maxAlt >= 300 && Math.random() < dt * 0.14 && enemies.filter(e => e.type === 'comet').length < 1) {
+      const fromSide = Math.random() < 0.5 ? -20 : W + 20;
+      enemies.push({ type: 'comet', x: fromSide, y: camY + H * (0.5 + Math.random() * 0.35), w: 22, h: 22, life: 5.5, alive: true });
+    }
+
+    enemies.forEach(e => {
+      if (!e.alive) return;
+      if (e.type === 'bat') {
+        if (e.state === 'hover') {
+          e.timer -= dt;
+          e.y += Math.sin(frame * 8) * 35 * dt;
+          if (e.timer <= 0) {
+            e.state = 'dive';
+            const ang = Math.atan2(p.y - e.y, p.x - e.x);
+            e.vx = Math.cos(ang) * 260;
+            e.vy = Math.sin(ang) * 260;
+          }
+        } else {
+          e.x += e.vx * dt; e.y += e.vy * dt;
+        }
+      } else if (e.type === 'turret') {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.timer = 2.6;
+          const ang = Math.atan2((p.y + 18) - (e.y + 13), (p.x + 14) - (e.x + 13));
+          projs.push({ x: e.x + 13, y: e.y + 13, vx: Math.cos(ang) * 185, vy: Math.sin(ang) * 185, r: 6 });
+        }
+      } else if (e.type === 'slime') {
+        e.vy += 650 * dt; e.y += e.vy * dt;
+        if (e.y >= e.baseY) { e.y = e.baseY; e.vy = -210; }
+      } else if (e.type === 'comet') {
+        e.life -= dt;
+        const ang = Math.atan2(p.y - e.y, p.x - e.x);
+        e.x += Math.cos(ang) * 135 * dt;
+        e.y += Math.sin(ang) * 135 * dt;
+        if (e.life <= 0) e.alive = false;
+      }
+
+      if (rect(p, e)) {
+        if (p.dashT > 0) {
+          e.alive = false;
+          killEnemy(e.x + e.w / 2, e.y + e.h / 2, true, '#3ee6c4');
+        } else if (e.type === 'mine') {
+          if (!p.inv) {
+            if (p.shield) { p.shield = false; p.inv = 1.1; streakClean = false; e.alive = false; audio.shatter(); burst(e.x + 13, e.y + 13, '#ff5d8f', 12); }
+            else { gameOver(); return; }
+          }
+        } else if (p.vy > 0 && prevY + p.h < e.y + e.h * 0.65 && e.type !== 'comet') {
+          e.alive = false;
+          p.vy = e.type === 'slime' ? -920 : -800;
+          killEnemy(e.x + e.w / 2, e.y + e.h / 2, false, e.type === 'slime' ? '#3ee6c4' : '#ffd23f', e.type === 'slime' ? 'BOUNCE!' : 'STOMP!');
+        } else if (!p.inv) {
+          if (p.shield) { p.shield = false; p.inv = 1.1; streakClean = false; e.alive = false; audio.shatter(); }
+          else { gameOver(); return; }
+        }
+      }
+    });
+
+    if (!isCustom && maxAlt > 250 && Math.random() < dt * 0.45) {
+      meteors.push({ x: Math.random() * W, y: camY - 30, vy: 280 + Math.random() * 140, r: 10 });
+    }
+    meteors.forEach(m => {
+      m.y += m.vy * dt;
+      if (!p.inv && Math.hypot((p.x + 14) - m.x, (p.y + 18) - m.y) < m.r + 12) {
+        if (p.shield) { p.shield = false; p.inv = 1.1; streakClean = false; m.y = camY + H + 99; }
+        else { gameOver(); return; }
+      }
+    });
+
+    if (boss) {
+      boss.t += dt; boss.hurt = Math.max(0, boss.hurt - dt);
+      boss.x = W / 2 + Math.sin(boss.t * 1.4) * 145;
+      boss.y = camY + 125 + Math.sin(boss.t * 2.6) * 20;
+      boss.atk -= dt; boss.orbT -= dt;
+      if (boss.atk <= 0) {
+        boss.atk = 1.2;
+        const ang = Math.atan2(p.y - boss.y, p.x - boss.x);
+        projs.push({ x: boss.x, y: boss.y, vx: Math.cos(ang) * 210, vy: Math.sin(ang) * 210, r: 7 });
+      }
+      if (boss.orbT <= 0 && stars.filter(s => !s.got && s.bossOrb).length < 1) {
+        boss.orbT = 3.2;
+        stars.push({ x: 60 + Math.random() * (W - 120), y: camY + 260 + Math.random() * 240, got: false, kind: 'star', bossOrb: true });
+      }
+      if (Math.hypot((p.x + 14) - boss.x, (p.y + 18) - boss.y) < boss.r + 16) {
+        if (p.vy > 0 && p.y < boss.y) { p.vy = -780; hitBoss(); }
+        else if (!p.inv) {
+          if (p.shield) { p.shield = false; p.inv = 1; streakClean = false; }
+          else { gameOver(); return; }
+        }
+      }
+      projs.forEach(pr => {
+        pr.x += pr.vx * dt; pr.y += pr.vy * dt;
+        if (!p.inv && Math.hypot((p.x + 14) - pr.x, (p.y + 18) - pr.y) < pr.r + 11) {
+          if (p.shield) { p.shield = false; p.inv = 1; streakClean = false; pr.x = -999; }
+          else { gameOver(); return; }
+        }
+      });
+    }
+
+    if (goal && rect(p, goal)) {
+      audio.bossDie(); showToast('Tower Cleared!');
+      setState(fromEditor ? 'editor' : 'menu');
+      return;
+    }
+
+    if (p.y > camY + H + 80) {
+      if (boss) { p.y = camY + H - 100; p.vy = -820; }
+      else { gameOver(); return; }
+    }
+
+    const cut = camY + H + 120;
+    plats = plats.filter(pl => pl.y < cut);
+    stars = stars.filter(s => !s.got && s.y < cut);
+    wraiths = wraiths.filter(w => w.alive && w.y < cut);
+    enemies = enemies.filter(e => e.alive && e.y < cut);
+    meteors = meteors.filter(m => m.y < cut);
+    projs = projs.filter(pr => pr.x > -40 && pr.x < W + 40 && pr.y < cut);
+    parts.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 400 * dt; q.life -= dt; });
+    parts = parts.filter(q => q.life > 0);
+    popups.forEach(po => { po.y -= 45 * dt; po.life -= dt; });
+    popups = popups.filter(po => po.life > 0);
+    trails.forEach(t => t.life -= dt); trails = trails.filter(t => t.life > 0);
+    msgT = Math.max(0, msgT - dt);
+
+    document.getElementById('h-alt').textContent = `${maxAlt}m`;
+    document.getElementById('h-star').textContent = `★ ${save.totalStars}  ⚔ ${runKills}`;
+    document.getElementById('h-stage').textContent = boss ? `BOSS!` : (combo > 1 ? `COMBO x${combo}!` : `STAGE ${stage}`);
+    document.getElementById('h-best').textContent = `BEST ${save.bestAlt}m`;
+    const dh = document.getElementById('h-dash');
+    dh.textContent = p.dashCd <= 0 ? 'DASH' : `${p.dashCd.toFixed(1)}s`;
+    dh.classList.toggle('cd', p.dashCd > 0);
+    document.getElementById('h-shield').style.display = p.shield ? 'inline-block' : 'none';
+    document.getElementById('h-wing').style.display = p.wingT > 0 ? 'inline-block' : 'none';
+  }
+
+  function hitBoss() {
+    if (!boss || boss.hurt > 0) return;
+    boss.hp--; boss.hurt = 0.55; hitstop = 0.08; shake = 10;
+    audio.bossHit(); burst(boss.x, boss.y, '#ffd23f', 24);
+    if (boss.hp <= 0) {
+      audio.bossDie(); burst(boss.x, boss.y, '#ff5d8f', 42);
+      save.bosses++; save.totalStars += 25;
+      unlockAch('boss_1'); if (save.bosses >= 3) unlockAch('boss_3');
+      checkSkins(); persist();
+      msg = 'BOSS DEFEATED! +25★'; msgT = 2.5;
+      boss = null; projs = [];
+      audio.setMood('up');
+    }
+  }
+
+  /* =========================================================
+   * 7. VERTICAL LEVEL EDITOR
+   * ========================================================= */
+  let edTool = 'solid', edDown = false;
+  let edData = {
+    plats: [{ x: 0, y: 740, w: W, h: 24, type: 'solid' }, { x: 150, y: 630, w: 120, h: 16, type: 'solid' }, { x: 60, y: 500, w: 100, h: 16, type: 'spring' }, { x: 240, y: 340, w: 110, h: 16, type: 'move', vx: 70 }],
+    stars: [{ x: 210, y: 590, kind: 'star' }],
+    wraiths: [],
+    enemies: [],
+    goal: { x: 200, y: 120, w: 40, h: 64 }
+  };
+
+  function edPlace(e) {
+    const r = canvas.getBoundingClientRect();
+    const gx = Math.floor(((e.clientX - r.left) * (W / r.width)) / GRID) * GRID;
+    const gy = Math.floor(((e.clientY - r.top) * (H / r.height)) / GRID) * GRID;
+    if (gy < 56) return;
+    if (edTool === 'erase') {
+      edData.plats = edData.plats.filter(p => !(gx >= p.x && gx < p.x + p.w && Math.abs(gy - p.y) < 20));
+      edData.stars = edData.stars.filter(s => Math.hypot(s.x - (gx + 15), s.y - (gy + 15)) > 22);
+      edData.wraiths = edData.wraiths.filter(w => Math.hypot(w.x - gx, w.y - gy) > 26);
+      edData.enemies = (edData.enemies || []).filter(en => Math.hypot(en.x - gx, en.y - gy) > 26);
+      return;
+    }
+    if (['solid', 'move', 'crumble', 'spring'].includes(edTool)) {
+      if (!edData.plats.some(p => p.x === gx && p.y === gy)) edData.plats.push({ x: gx, y: gy, w: 90, h: 16, type: edTool, vx: edTool === 'move' ? 70 : 0 });
+    } else if (edTool === 'spike') {
+      edData.plats.push({ x: gx, y: gy, w: 90, h: 16, type: 'solid', hasSpike: true });
+    } else if (edTool === 'star') edData.stars.push({ x: gx + 15, y: gy + 15, kind: 'star' });
+    else if (edTool === 'wraith') edData.wraiths.push({ x: gx, y: gy, w: 26, h: 26, vx: 70 });
+    else if (edTool === 'bat') edData.enemies.push({ type: 'bat', x: gx, y: gy, w: 28, h: 20, vx: 0, vy: 0, state: 'hover', timer: 1.2 });
+    else if (edTool === 'mine') edData.enemies.push({ type: 'mine', x: gx, y: gy, w: 26, h: 26, r: 13 });
+    else if (edTool === 'turret') edData.enemies.push({ type: 'turret', x: gx < W / 2 ? 0 : W - 26, y: gy, w: 26, h: 26, dir: gx < W / 2 ? 1 : -1, timer: 1.6 });
+    else if (edTool === 'slime') edData.enemies.push({ type: 'slime', x: gx, y: gy, baseY: gy, w: 24, h: 22, vy: -180 });
+    else if (edTool === 'goal') edData.goal = { x: gx, y: gy, w: 40, h: 64 };
+  }
+  document.querySelectorAll('#ed-bar [data-t]').forEach(b => b.onclick = () => {
+    audio.click();
+    document.querySelectorAll('#ed-bar [data-t]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active'); edTool = b.dataset.t;
+  });
+  document.getElementById('ed-play').onclick = () => { audio.click(); startCustom(JSON.parse(JSON.stringify(edData)), true); };
+  document.getElementById('ed-save').onclick = () => {
+    const c = JSON.parse(JSON.stringify(edData));
+    c.name = `TOWER #${save.customLevels.length + 1}`;
+    save.customLevels.push(c);
+    unlockAch('custom_1'); persist(); showToast(`Saved ${c.name}!`);
+  };
+  document.getElementById('ed-clear').onclick = () => {
+    edData = { plats: [{ x: 0, y: 740, w: W, h: 24, type: 'solid' }], stars: [], wraiths: [], enemies: [], goal: { x: 205, y: 120, w: 40, h: 64 } };
+  };
+  document.getElementById('ed-exit').onclick = () => { audio.click(); setState('menu'); };
+
+  /* =========================================================
+   * 8. RENDERING
+   * ========================================================= */
+  function drawStar(x, y, r, c) {
+    ctx.fillStyle = c; ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.42 : r;
+      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  function drawPlayer(p) {
+    const sk = SKINS.find(s => s.id === save.equippedSkin) || SKINS[0];
+    ctx.save();
+    if (p.shield) {
+      ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 26, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (p.wingT > 0) {
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y + 12); ctx.lineTo(p.x - 16, p.y - 4); ctx.lineTo(p.x - 10, p.y + 22); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(p.x + p.w, p.y + 12); ctx.lineTo(p.x + p.w + 16, p.y - 4); ctx.lineTo(p.x + p.w + 10, p.y + 22); ctx.fill();
+    }
+    ctx.fillStyle = sk.cloak; ctx.fillRect(p.x + 5, p.y + 8, 18, 25);
+    ctx.fillStyle = sk.tunic; ctx.fillRect(p.x + 7, p.y + 11, 14, 17);
+    ctx.fillStyle = sk.hood; ctx.fillRect(p.x + 7, p.y + 2, 14, 8);
+    ctx.fillStyle = '#140c2b'; ctx.fillRect(p.x + 9, p.y + 4, 3, 3); ctx.fillRect(p.x + 16, p.y + 4, 3, 3);
+    ctx.fillStyle = sk.boots; ctx.fillRect(p.x + 4, p.y + 32, 8, 4); ctx.fillRect(p.x + 16, p.y + 32, 8, 4);
+    ctx.restore();
+  }
+  function drawBg() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, boss ? '#1b0536' : '#08041c');
+    g.addColorStop(1, boss ? '#420d52' : '#24145a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 70; i++) {
+      const sx = (i * 97) % W;
+      const sy = ((i * 113 - camY * 0.25) % H + H) % H;
+      ctx.fillStyle = i % 5 === 0 ? '#ffd23f' : '#e6e1ff';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+  }
+  function draw() {
+    drawBg();
+    if (state === 'menu') return;
+    if (state === 'editor') {
+      ctx.strokeStyle = 'rgba(244,241,222,0.08)';
+      for (let x = 0; x <= W; x += GRID) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y <= H; y += GRID) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      edData.plats.forEach(p => {
+        ctx.fillStyle = p.type === 'crumble' ? '#5e3226' : (p.type === 'move' ? '#19355c' : (p.type === 'spring' ? '#144d43' : '#100a2e'));
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = p.type === 'spring' ? '#3ee6c4' : (p.type === 'crumble' ? '#ff922b' : (p.type === 'move' ? '#3ee6c4' : '#7650b5'));
+        ctx.fillRect(p.x, p.y, p.w, 5);
+        if (p.hasSpike) { ctx.fillStyle = '#ff5d8f'; ctx.fillRect(p.x + p.w / 2 - 8, p.y - 8, 16, 8); }
+      });
+      edData.stars.forEach(s => drawStar(s.x, s.y, 10, '#ffd23f'));
+      edData.wraiths.forEach(w => { ctx.fillStyle = '#9b5de5'; ctx.fillRect(w.x, w.y, w.w, w.h); });
+      (edData.enemies || []).forEach(e => drawEnemy(e));
+      if (edData.goal) { ctx.fillStyle = '#3ee6c4'; ctx.fillRect(edData.goal.x, edData.goal.y, edData.goal.w, edData.goal.h); }
+      return;
+    }
+
+    ctx.save();
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake - camY);
+
+    plats.forEach(pl => {
+      if (pl.broken) return;
+      ctx.fillStyle = pl.type === 'crumble' ? '#5e3226' : (pl.type === 'move' ? '#19355c' : (pl.type === 'spring' ? '#144d43' : '#100a2e'));
+      ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+      ctx.fillStyle = pl.type === 'spring' ? '#3ee6c4' : (pl.type === 'crumble' ? '#ff922b' : (pl.type === 'move' ? '#3ee6c4' : '#7650b5'));
+      ctx.fillRect(pl.x, pl.y, pl.w, 5);
+      if (pl.type === 'spring') { ctx.fillStyle = '#ffd23f'; ctx.fillRect(pl.x + pl.w / 2 - 12, pl.y - 6, 24, 6); }
+      if (pl.hasSpike) {
+        ctx.fillStyle = '#ff5d8f';
+        ctx.beginPath(); ctx.moveTo(pl.x + pl.w / 2 - 10, pl.y); ctx.lineTo(pl.x + pl.w / 2, pl.y - 14); ctx.lineTo(pl.x + pl.w / 2 + 10, pl.y); ctx.fill();
+      }
+    });
+
+    stars.forEach(s => {
+      if (s.got) return;
+      const b = Math.sin(frame * 5) * 3;
+      if (s.kind === 'star') drawStar(s.x, s.y + b, s.bossOrb ? 13 : 10, '#ffd23f');
+      else if (s.kind === 'wing') drawStar(s.x, s.y + b, 11, '#ff5d8f');
+      else { ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(s.x, s.y + b, 9, 0, Math.PI * 2); ctx.stroke(); }
+    });
+
+    wraiths.forEach(w => {
+      if (!w.alive) return;
+      ctx.fillStyle = '#9b5de5'; ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(w.x + 5, w.y + 7, 4, 4); ctx.fillRect(w.x + 17, w.y + 7, 4, 4);
+    });
+
+    enemies.forEach(e => { if (e.alive !== false) drawEnemy(e); });
+
+    meteors.forEach(m => { ctx.fillStyle = '#ff5d8f'; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill(); });
+    projs.forEach(pr => { ctx.fillStyle = '#ff5d8f'; ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); ctx.fill(); });
+    if (goal) { ctx.fillStyle = '#3ee6c4'; ctx.fillRect(goal.x, goal.y, goal.w, goal.h); ctx.fillStyle = '#140c2b'; ctx.fillRect(goal.x + 7, goal.y + 8, goal.w - 14, goal.h - 8); }
+
+    trails.forEach(t => { ctx.globalAlpha = t.life * 2; ctx.fillStyle = '#ffd23f'; ctx.fillRect(t.x - 2, t.y - 2, 4, 4); });
+    ctx.globalAlpha = 1;
+    parts.forEach(q => { ctx.globalAlpha = clamp(q.life / 0.5, 0, 1); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 4, 4); });
+    ctx.globalAlpha = 1;
+
+    popups.forEach(po => {
+      ctx.font = '8px "Press Start 2P"'; ctx.textAlign = 'center';
+      ctx.globalAlpha = clamp(po.life / 0.9, 0, 1);
+      ctx.fillStyle = '#000'; ctx.fillText(po.text, po.x + 1, po.y + 1);
+      ctx.fillStyle = po.color; ctx.fillText(po.text, po.x, po.y);
+      ctx.globalAlpha = 1;
+    });
+
+    if (player && !(player.inv > 0 && Math.floor(frame * 12) % 2 === 0)) drawPlayer(player);
+    ctx.restore();
+  }
+
+  function drawEnemy(e) {
+    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+    if (e.type === 'bat') {
+      const wing = Math.sin(frame * 16) * 8;
+      ctx.fillStyle = e.state === 'hover' && e.timer < 0.45 ? '#ffd23f' : '#c77dff';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 18, cy - 8 + wing); ctx.lineTo(cx - 10, cy + 8); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 18, cy - 8 + wing); ctx.lineTo(cx + 10, cy + 8); ctx.fill();
+      ctx.fillStyle = '#140c2b'; ctx.fillRect(cx - 6, cy - 5, 12, 10);
+      ctx.fillStyle = '#ff5d8f'; ctx.fillRect(cx - 4, cy - 2, 3, 3); ctx.fillRect(cx + 1, cy - 2, 3, 3);
+      if (e.state === 'hover' && e.timer < 0.45) {
+        ctx.font = '10px "Press Start 2P"'; ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'center';
+        ctx.fillText('!', cx, e.y - 6);
+      }
+    } else if (e.type === 'mine') {
+      const pulse = 1 + Math.sin(frame * 8) * 0.12;
+      ctx.fillStyle = '#3c1e5e';
+      ctx.beginPath(); ctx.arc(cx, cy, 11 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff5d8f';
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + frame;
+        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(cx - 2, cy - 2, 4, 4);
+    } else if (e.type === 'turret') {
+      ctx.fillStyle = '#2e1663'; ctx.fillRect(e.x, e.y, e.w, e.h);
+      ctx.fillStyle = e.timer < 0.5 ? '#ffd23f' : '#ff5d8f';
+      ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#140c2b'; ctx.fillRect(cx - 2, cy - 2, 4, 4);
+    } else if (e.type === 'slime') {
+      ctx.fillStyle = '#3ee6c4'; ctx.fillRect(e.x, e.y + 4, e.w, e.h - 4);
+      ctx.fillStyle = '#a5fff0'; ctx.fillRect(e.x + 3, e.y, e.w - 6, 8);
+      ctx.fillStyle = '#140c2b'; ctx.fillRect(e.x + 5, e.y + 8, 3, 3); ctx.fillRect(e.x + 15, e.y + 8, 3, 3);
+    } else if (e.type === 'comet') {
+      ctx.fillStyle = 'rgba(255,93,143,0.75)';
+      ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(cx - 3, cy - 3, 6, 6);
+    }
+  }
+
+  function loop(ts) {
+    const dt = Math.min(0.033, (ts - last) / 1000 || 0);
+    last = ts;
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) nextToast(); }
+    if (state === 'play') update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  document.getElementById('btn-mute').onclick = () => audio.toggle();
+  document.getElementById('btn-pause').onclick = () => { if (state === 'play') openPause(); else if (state === 'pause') setState('play'); };
+  document.getElementById('btn-mute').textContent = save.muted ? '♪X' : '♪';
+
+  setState('menu');
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
